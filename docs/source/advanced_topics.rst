@@ -236,7 +236,7 @@ The topics come from the urgap config and can be overridden per worker with
    * - ``service_bus_exit_after_first_message``
      - Exit once one message is done
    * - ``service_bus_max_autorenewal_minutes``
-     - How long to hold a message lock
+     - How long to hold a message lock, 0 uses the transport default
 
 The keys are named after Service Bus for historical reasons but apply to every
 transport. The UNode worker exits after its first message by default, which
@@ -262,10 +262,21 @@ scratch disk.
 Two transport differences are worth knowing. A Pub/Sub subscription filter is
 **immutable**, so a subscription that already exists with a different filter is
 used as it is and the worker logs a warning: recreate the subscription if it
-should only see its own messages. And where Service Bus renews a message lock
-in the background, Pub/Sub extends the ack deadline once, capped at 10 minutes,
-so a handler running longer than that gets its message redelivered instead of
-held.
+should only see its own messages. And the transports hold a message differently
+while it is handled. Service Bus renews the message lock in the background only
+when ``service_bus_max_autorenewal_minutes`` is set, and otherwise leaves it to
+the lock duration of the subscription. Pub/Sub does not rely on the ack
+deadline of the subscription. Each message is leased for
+``service_bus_max_autorenewal_minutes``, or for an hour when that is 0: right
+after a message is pulled the worker extends its ack deadline, by at most the
+10 minutes Pub/Sub accepts in one call, and for a longer lease a background
+thread extends it again every 5 minutes until the message is acked or nacked.
+Only a handler that runs longer than the lease gets its message redelivered.
+So a subscription created outside urgap, e.g. in the console or with
+Terraform, where the ack deadline defaults to 10 seconds, no longer has a slow
+message redelivered while it is still being handled, nor dead-lettered after
+the handler succeeded every time. The worker logs the lease it applies when it
+starts, e.g. ``lease=3600s (transport default)``.
 
 Adding another transport
 ^^^^^^^^^^^^^^^^^^^^^^^^
