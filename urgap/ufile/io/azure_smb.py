@@ -33,6 +33,7 @@ class IOAzureSMB(UIOBase):
     """
 
     SCHEMA = "az-smb"
+    CREDENTIAL_ERRORS = (ClientAuthenticationError,)
 
     def __init__(self, **kwargs: P.kwargs) -> None:
         """Create new UIO class for processing Azure file storage SMB scheme.

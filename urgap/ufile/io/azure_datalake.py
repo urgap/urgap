@@ -31,6 +31,7 @@ class IOAzureDL(UIOBase):
     """
 
     SCHEMA = "az-dl"
+    CREDENTIAL_ERRORS = (ClientAuthenticationError,)
 
     def __init__(self, **kwargs: P.kwargs) -> None:
         """Initialize UIO class for Azure DataLake file storage.

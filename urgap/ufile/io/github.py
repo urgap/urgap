@@ -8,7 +8,7 @@ from typing import ParamSpec
 
 import requests
 
-from github import Auth, Github, GithubException
+from github import Auth, BadCredentialsException, Github, GithubException
 
 from urgap.ufile.io._base import UIOBase
 
@@ -20,6 +20,7 @@ class IOGithub(UIOBase):
     """UIO Class interface for Github file objects."""
 
     SCHEMA = "github"
+    CREDENTIAL_ERRORS = (BadCredentialsException,)
 
     def __init__(self, **kwargs: P.kwargs) -> None:
         """Create new UIO class for processing Github scheme.
