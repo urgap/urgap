@@ -5,6 +5,7 @@ the settlement and completion logic of the receive loop without a real bus.
 """
 
 import json
+import logging
 import threading
 
 import pytest
@@ -170,6 +171,76 @@ def test_handle_messages_does_not_renew_without_autorenew(monkeypatch):
     bus = StubMessageBus(batches=[[make_body()]], completion_topic=None)
     worker.handle_messages(message_bus=bus, handler=ok_handler, max_empty_polls=1)
     assert bus.renewed == []
+
+
+def test_handle_messages_falls_back_to_the_transport_default_lease(monkeypatch):
+    monkeypatch.setattr(worker.time, "sleep", lambda _s: None)
+    body = make_body()
+    bus = StubMessageBus(batches=[[body]], completion_topic=None)
+    bus.DEFAULT_LEASE_SECONDS = 3600
+    worker.handle_messages(message_bus=bus, handler=ok_handler, max_empty_polls=1)
+    assert bus.renewed == [(body, 3600)]
+
+
+def test_handle_messages_configured_autorenew_wins_over_the_default(monkeypatch):
+    monkeypatch.setattr(worker.time, "sleep", lambda _s: None)
+    body = make_body()
+    bus = StubMessageBus(batches=[[body]], completion_topic=None)
+    bus.DEFAULT_LEASE_SECONDS = 3600
+    worker.handle_messages(
+        message_bus=bus,
+        handler=ok_handler,
+        max_autorenew=120,
+        max_empty_polls=1,
+    )
+    assert bus.renewed == [(body, 120)]
+
+
+def test_pubsub_leases_messages_without_configured_autorenew():
+    bus = worker.init_message_bus(
+        cred_key="gcp-pubsub://my-project",
+        subscription_key="urgap_rebase",
+    )
+    assert worker.effective_lease(bus, 0) == 3600
+    assert worker.effective_lease(bus, 120) == 120
+
+
+def test_service_bus_keeps_the_lock_of_its_subscription():
+    bus = worker.init_message_bus(
+        cred_key="azure-servicebus://ns.servicebus.windows.net",
+        subscription_key="urgap_rebase",
+    )
+    assert worker.effective_lease(bus, 0) == 0
+    assert worker.effective_lease(bus, 120) == 120
+
+
+@pytest.mark.parametrize(
+    ("default_lease", "max_autorenew", "expected"),
+    [
+        (3600, 0, "lease=3600s (transport default)"),
+        (3600, 120, "lease=120s"),
+        (0, 0, "lease=lock duration of the subscription"),
+    ],
+)
+def test_run_subscription_worker_logs_the_effective_lease(
+    monkeypatch,
+    caplog,
+    default_lease,
+    max_autorenew,
+    expected,
+):
+    caplog.set_level(logging.INFO, logger=worker.__name__)
+    bus = StubMessageBus(batches=[[make_body()]], completion_topic=None)
+    bus.DEFAULT_LEASE_SECONDS = default_lease
+    monkeypatch.setattr(worker, "init_message_bus", lambda **_kwargs: bus)
+    worker.run_subscription_worker(
+        cred_key="stub://nowhere",
+        subscription_key="urgap_rebase",
+        handler=ok_handler,
+        exit_after_first=True,
+        max_autorenew=max_autorenew,
+    )
+    assert expected in caplog.text
 
 
 def test_init_message_bus_dispatches_on_scheme():
