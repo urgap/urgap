@@ -6,6 +6,8 @@ import re
 
 from typing import ParamSpec
 
+from google.api_core.exceptions import Unauthorized
+from google.auth.exceptions import RefreshError
 from google.cloud import storage
 from google.oauth2 import service_account
 
@@ -24,6 +26,7 @@ class IOGoogleCloudStorage(UIOBase):
     """
 
     SCHEMA = "gcs"
+    CREDENTIAL_ERRORS = (RefreshError, Unauthorized)
 
     def __init__(self, **kwargs: P.kwargs) -> None:
         """Create new UIO class for processing Google Cloud Storage.
