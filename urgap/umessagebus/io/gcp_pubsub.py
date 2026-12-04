@@ -23,6 +23,10 @@ logger = logging.getLogger(__name__)
 # Pub/Sub refuses to extend an ack deadline beyond 10 minutes in one call
 MAX_ACK_DEADLINE_SECONDS = 600
 DEFAULT_ACK_DEADLINE_SECONDS = 600
+# How long a pulled message is held while it is handled when the worker is not
+# configured with a lock duration. Matches the max_lease_duration default of
+# the Pub/Sub client library's streaming pull.
+DEFAULT_LEASE_SECONDS = 60 * 60
 # How often the background renewer re-extends the deadline of a held message,
 # comfortably inside MAX_ACK_DEADLINE_SECONDS so a slow call still has margin
 LEASE_RENEWAL_INTERVAL_SECONDS = 300
@@ -36,6 +40,11 @@ class UMessageBusGCPPubSub(UMessageBusBase):
     subscription_key attribute and are pulled synchronously, so a failed
     message has its ack deadline zeroed and is redelivered.
 
+    A pulled message is kept leased while it is handled, for
+    DEFAULT_LEASE_SECONDS unless the worker asks for another duration, so
+    redelivery does not depend on the ack deadline of the subscription. A
+    subscription created outside urgap defaults to 10 seconds.
+
     The cred_key carries the project, e.g. ``gcp-pubsub://my-gcp-project``.
 
     Note:
@@ -46,6 +55,7 @@ class UMessageBusGCPPubSub(UMessageBusBase):
     """
 
     SCHEMA = "gcp-pubsub"
+    DEFAULT_LEASE_SECONDS = DEFAULT_LEASE_SECONDS
 
     def __init__(self, **kwargs: Any) -> None:  # noqa: ANN401
         """Create a new UMessageBus class for GCP Pub/Sub."""
@@ -226,16 +236,28 @@ class UMessageBusGCPPubSub(UMessageBusBase):
         duration is used up or the message is settled, which is what the
         Service Bus AutoLockRenewer does for that transport.
 
+        A failed extension is logged rather than raised, so the message is
+        still handled. A longer lease stays with the background thread, which
+        tries again on its next round.
+
         Args:
             message: Received Pub/Sub message.
             duration: Requested lock duration in seconds.
         """
         if duration <= 0:
             return
-        self._extend_ack_deadline(
-            message.ack_id,
-            int(min(duration, MAX_ACK_DEADLINE_SECONDS)),
-        )
+        try:
+            self._extend_ack_deadline(
+                message.ack_id,
+                int(min(duration, MAX_ACK_DEADLINE_SECONDS)),
+            )
+        except GoogleAPICallError:
+            logger.warning(
+                "Could not extend the ack deadline of Pub/Sub message %s, it "
+                "keeps the deadline of the subscription for now",
+                message.ack_id,
+                exc_info=True,
+            )
         if duration <= MAX_ACK_DEADLINE_SECONDS:
             return
         with self._lease_lock:
