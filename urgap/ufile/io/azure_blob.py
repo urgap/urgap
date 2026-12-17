@@ -7,6 +7,7 @@ import sys
 
 from typing import ParamSpec
 
+from azure.core.exceptions import ClientAuthenticationError
 from azure.storage.blob import BlobServiceClient
 
 import urgap
@@ -24,6 +25,7 @@ class IOAzureBlobStorage(UIOBase):
     """
 
     SCHEMA = "azure"
+    CREDENTIAL_ERRORS = (ClientAuthenticationError,)
 
     def __init__(self, **kwargs: P.kwargs) -> None:
         """Initialize the Azure Blob Storage IO class.

@@ -22,6 +22,9 @@ class UMessageBusBase:
     """
 
     SCHEMA: str | None = None
+    # Seconds the worker keeps a message locked while handling it when no lock
+    # duration is configured. 0 leaves it to the subscription's own lock.
+    DEFAULT_LEASE_SECONDS: float = 0
 
     def __init__(
         self,

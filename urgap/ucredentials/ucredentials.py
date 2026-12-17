@@ -11,8 +11,8 @@ from jsonschema import validate
 
 import urgap.ucredentials.io
 
+from urgap.ubackend_manager import UBackendManager
 from urgap.ucredentials.io._base import IOBaseCreds
-from urgap.umanager import UManager
 
 P = ParamSpec("P")
 
@@ -44,7 +44,7 @@ DEFAULT_CREDENTIALS_SCHEME = {
 }
 
 
-class UCredentialManager(UManager[IOBaseCreds]):
+class UCredentialManager(UBackendManager[IOBaseCreds]):
     """Extracts secrets from the secret store defined per credentials_lookup.json entry."""
 
     NAMESPACE_PACKAGE = "urgap.ucredentials.io"
@@ -218,6 +218,10 @@ class UCredentialManager(UManager[IOBaseCreds]):
         """
         cred_key = self.format_cred_key(cred_entry)
         cred_entry = self.validate_credential_entry(cred_entry)
+        # Workers ingest the entry a message brings along with every message.
+        # The secret fetched for it stays valid as long as the entry is the same.
+        if cred_entry != self.ingested_credentials.get(cred_key):
+            self._extracted_secrets.pop(cred_key, None)
         if cred_entry is not None:
             self.ingested_credentials[cred_key] = cred_entry
         else:
@@ -226,8 +230,6 @@ class UCredentialManager(UManager[IOBaseCreds]):
                 f"{cred_key} will not be ingested."
             )
             logger.warning(msg)
-        if cred_key in self._extracted_secrets:
-            del self._extracted_secrets[cred_key]
 
     def validate_credential_entry(self, cred_entry: dict) -> dict:
         """Validate a credential entry.

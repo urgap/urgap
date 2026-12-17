@@ -5,9 +5,15 @@ import time
 
 import pytest
 
-from google.api_core.exceptions import AlreadyExists, DeadlineExceeded
+from google.api_core.exceptions import (
+    AlreadyExists,
+    DeadlineExceeded,
+    ServiceUnavailable,
+)
 
+from urgap.umessagebus import worker
 from urgap.umessagebus.io.gcp_pubsub import (
+    DEFAULT_LEASE_SECONDS,
     LEASE_RENEWAL_INTERVAL_SECONDS,
     MAX_ACK_DEADLINE_SECONDS,
     UMessageBusGCPPubSub,
@@ -58,6 +64,7 @@ class StubSubscriber:
         self.created = []
         self.acknowledged = []
         self.deadlines = []
+        self.modify_error = None
         self.closed = False
 
     @staticmethod
@@ -81,6 +88,8 @@ class StubSubscriber:
         self.acknowledged.extend(request["ack_ids"])
 
     def modify_ack_deadline(self, request):
+        if self.modify_error is not None:
+            raise self.modify_error
         self.deadlines.append(
             (request["ack_ids"], request["ack_deadline_seconds"]),
         )
@@ -259,6 +268,87 @@ def test_abandoning_a_message_stops_renewing_it(bus):
 def test_renew_is_a_noop_without_duration(bus):
     bus.renew(StubMessage("ack-1", {}), 0)
     assert bus.subscriber.deadlines == []
+
+
+def test_renew_logs_a_failed_extension_and_keeps_the_lease(bus, caplog):
+    bus.subscriber.modify_error = ServiceUnavailable("try again")
+    bus.renew(StubMessage("ack-1", {}), 3600)
+    assert "Could not extend the ack deadline" in caplog.text
+    assert list(bus._leases) == ["ack-1"]
+    bus.subscriber.modify_error = None
+    bus._renew_due_leases()
+    assert bus.subscriber.deadlines == [(["ack-1"], MAX_ACK_DEADLINE_SECONDS)]
+
+
+def test_renew_does_not_raise_on_a_failed_short_extension(bus, caplog):
+    bus.subscriber.modify_error = ServiceUnavailable("try again")
+    bus.renew(StubMessage("ack-1", {}), 120)
+    assert "Could not extend the ack deadline" in caplog.text
+    assert bus._leases == {}
+
+
+def test_default_lease_needs_the_renewer():
+    assert UMessageBusGCPPubSub.DEFAULT_LEASE_SECONDS == DEFAULT_LEASE_SECONDS
+    assert DEFAULT_LEASE_SECONDS > MAX_ACK_DEADLINE_SECONDS
+
+
+def run_worker_on(bus, monkeypatch, handler, **kwargs):
+    """Run the worker loop on a stubbed Pub/Sub transport until it is empty."""
+    monkeypatch.setattr(worker.time, "sleep", lambda _s: None)
+    worker.handle_messages(
+        message_bus=bus,
+        handler=handler,
+        max_empty_polls=1,
+        **kwargs,
+    )
+
+
+def test_worker_leases_a_message_without_configured_autorenew(bus, monkeypatch):
+    """A subscription's short ack deadline must not expire during handling."""
+    bus.subscriber.batches = [
+        [StubMessage("ack-1", {"uuid": "an-id", "subscription_key": "urgap_rebase"})],
+    ]
+    seen = {}
+
+    def handler(body):  # noqa: ARG001
+        seen["deadlines"] = list(bus.subscriber.deadlines)
+        seen["lease_left"] = bus._leases["ack-1"] - time.monotonic()
+        seen["renewer_alive"] = bus._lease_thread.is_alive()
+        return True, []
+
+    run_worker_on(bus, monkeypatch, handler)
+
+    assert seen["deadlines"] == [(["ack-1"], MAX_ACK_DEADLINE_SECONDS)]
+    assert DEFAULT_LEASE_SECONDS - 60 < seen["lease_left"] <= DEFAULT_LEASE_SECONDS
+    assert seen["renewer_alive"] is True
+    assert bus.subscriber.acknowledged == ["ack-1"]
+    assert bus._leases == {}
+
+
+def test_worker_keeps_extending_while_the_handler_runs(bus, monkeypatch):
+    bus.subscriber.batches = [
+        [StubMessage("ack-1", {"uuid": "an-id", "subscription_key": "urgap_rebase"})],
+    ]
+
+    def slow_handler(body):  # noqa: ARG001
+        # Two rounds of the background renewer happen while the work goes on
+        bus._renew_due_leases()
+        bus._renew_due_leases()
+        return True, []
+
+    run_worker_on(bus, monkeypatch, slow_handler)
+
+    assert bus.subscriber.deadlines == [(["ack-1"], MAX_ACK_DEADLINE_SECONDS)] * 3
+    assert bus.subscriber.acknowledged == ["ack-1"]
+
+
+def test_worker_configured_autorenew_replaces_the_default_lease(bus, monkeypatch):
+    bus.subscriber.batches = [
+        [StubMessage("ack-1", {"uuid": "an-id", "subscription_key": "urgap_rebase"})],
+    ]
+    run_worker_on(bus, monkeypatch, lambda _body: (True, []), max_autorenew=120)
+    assert bus.subscriber.deadlines == [(["ack-1"], 120)]
+    assert bus._lease_thread is None
 
 
 def test_publish_completion_sends_json_with_attributes(bus):

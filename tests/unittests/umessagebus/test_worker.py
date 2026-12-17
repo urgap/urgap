@@ -5,6 +5,8 @@ the settlement and completion logic of the receive loop without a real bus.
 """
 
 import json
+import logging
+import threading
 
 import pytest
 
@@ -171,6 +173,76 @@ def test_handle_messages_does_not_renew_without_autorenew(monkeypatch):
     assert bus.renewed == []
 
 
+def test_handle_messages_falls_back_to_the_transport_default_lease(monkeypatch):
+    monkeypatch.setattr(worker.time, "sleep", lambda _s: None)
+    body = make_body()
+    bus = StubMessageBus(batches=[[body]], completion_topic=None)
+    bus.DEFAULT_LEASE_SECONDS = 3600
+    worker.handle_messages(message_bus=bus, handler=ok_handler, max_empty_polls=1)
+    assert bus.renewed == [(body, 3600)]
+
+
+def test_handle_messages_configured_autorenew_wins_over_the_default(monkeypatch):
+    monkeypatch.setattr(worker.time, "sleep", lambda _s: None)
+    body = make_body()
+    bus = StubMessageBus(batches=[[body]], completion_topic=None)
+    bus.DEFAULT_LEASE_SECONDS = 3600
+    worker.handle_messages(
+        message_bus=bus,
+        handler=ok_handler,
+        max_autorenew=120,
+        max_empty_polls=1,
+    )
+    assert bus.renewed == [(body, 120)]
+
+
+def test_pubsub_leases_messages_without_configured_autorenew():
+    bus = worker.init_message_bus(
+        cred_key="gcp-pubsub://my-project",
+        subscription_key="urgap_rebase",
+    )
+    assert worker.effective_lease(bus, 0) == 3600
+    assert worker.effective_lease(bus, 120) == 120
+
+
+def test_service_bus_keeps_the_lock_of_its_subscription():
+    bus = worker.init_message_bus(
+        cred_key="azure-servicebus://ns.servicebus.windows.net",
+        subscription_key="urgap_rebase",
+    )
+    assert worker.effective_lease(bus, 0) == 0
+    assert worker.effective_lease(bus, 120) == 120
+
+
+@pytest.mark.parametrize(
+    ("default_lease", "max_autorenew", "expected"),
+    [
+        (3600, 0, "lease=3600s (transport default)"),
+        (3600, 120, "lease=120s"),
+        (0, 0, "lease=lock duration of the subscription"),
+    ],
+)
+def test_run_subscription_worker_logs_the_effective_lease(
+    monkeypatch,
+    caplog,
+    default_lease,
+    max_autorenew,
+    expected,
+):
+    caplog.set_level(logging.INFO, logger=worker.__name__)
+    bus = StubMessageBus(batches=[[make_body()]], completion_topic=None)
+    bus.DEFAULT_LEASE_SECONDS = default_lease
+    monkeypatch.setattr(worker, "init_message_bus", lambda **_kwargs: bus)
+    worker.run_subscription_worker(
+        cred_key="stub://nowhere",
+        subscription_key="urgap_rebase",
+        handler=ok_handler,
+        exit_after_first=True,
+        max_autorenew=max_autorenew,
+    )
+    assert expected in caplog.text
+
+
 def test_init_message_bus_dispatches_on_scheme():
     bus = worker.init_message_bus(
         cred_key="azure-servicebus://ns.servicebus.windows.net",
@@ -239,3 +311,84 @@ def test_base_class_requires_implementations():
     ):
         with pytest.raises(NotImplementedError):
             getattr(bus, method)(*args)
+
+
+def handler_by_uuid(body):
+    """Fail for messages with uuid "fail", succeed for all others."""
+    return failing_handler(body) if body["uuid"] == "fail" else ok_handler(body)
+
+
+def make_bodies(*uuids):
+    bodies = []
+    for uuid in uuids:
+        body = make_body()
+        body["uuid"] = uuid
+        bodies.append(body)
+    return bodies
+
+
+def test_handle_messages_stops_after_max_messages(monkeypatch):
+    monkeypatch.setattr(worker.time, "sleep", lambda _s: None)
+    bodies = make_bodies("a", "b", "c")
+    bus = StubMessageBus(batches=[[body] for body in bodies], completion_topic=None)
+    worker.handle_messages(message_bus=bus, handler=ok_handler, max_messages=2)
+    assert bus.completed == bodies[:2]
+    assert bus.batches == [[bodies[2]]]
+
+
+def test_handle_messages_failed_messages_do_not_count_towards_max(monkeypatch):
+    monkeypatch.setattr(worker.time, "sleep", lambda _s: None)
+    first, failed, second, third = make_bodies("a", "fail", "b", "c")
+    bus = StubMessageBus(
+        batches=[[first], [failed], [second], [third]],
+        completion_topic=None,
+    )
+    worker.handle_messages(message_bus=bus, handler=handler_by_uuid, max_messages=2)
+    assert bus.completed == [first, second]
+    assert bus.abandoned == [failed]
+    assert bus.batches == [[third]]
+
+
+def test_handle_messages_exit_after_first_takes_precedence(monkeypatch):
+    monkeypatch.setattr(worker.time, "sleep", lambda _s: None)
+    bodies = make_bodies("a", "b")
+    bus = StubMessageBus(batches=[[body] for body in bodies], completion_topic=None)
+    worker.handle_messages(
+        message_bus=bus,
+        handler=ok_handler,
+        exit_after_first=True,
+        max_messages=5,
+    )
+    assert bus.completed == bodies[:1]
+
+
+def test_handle_messages_idle_exit_before_reaching_max(monkeypatch):
+    monkeypatch.setattr(worker.time, "sleep", lambda _s: None)
+    bodies = make_bodies("a")
+    bus = StubMessageBus(batches=[bodies], completion_topic=None)
+    worker.handle_messages(
+        message_bus=bus,
+        handler=ok_handler,
+        max_messages=100,
+        max_empty_polls=2,
+    )
+    assert bus.completed == bodies
+
+
+def test_run_subscription_worker_stops_after_max_messages(monkeypatch):
+    monkeypatch.setattr(worker.time, "sleep", lambda _s: None)
+    bodies = make_bodies("a", "b", "c")
+    bus = StubMessageBus(batches=[[body] for body in bodies], completion_topic=None)
+    monkeypatch.setattr(worker, "init_message_bus", lambda **_kwargs: bus)
+    shutdown_event = threading.Event()
+    worker.run_subscription_worker(
+        cred_key="stub://nowhere",
+        subscription_key="urgap_rebase",
+        handler=ok_handler,
+        exit_after_first=False,
+        max_messages=2,
+        shutdown_event=shutdown_event,
+    )
+    assert bus.completed == bodies[:2]
+    assert bus.closed is True
+    assert shutdown_event.is_set()

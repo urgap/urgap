@@ -8,6 +8,7 @@ import pytest
 import urgap
 
 from urgap.ucredentials.io._base import IOBaseCreds
+from urgap.ucredentials.io.echo import IOEchoCreds
 from urgap.ucredentials.io.gcp import IOGCPCreds
 
 
@@ -104,7 +105,9 @@ def test_adding_duplicate_is_overwriting_old(tmp_scratch_disk):
 
     us.add_credentials(standard_lookup)
 
-    assert us.get_user(key) == "Horst"
+    # The unchanged entry keeps its fetched secret until it is fetched with force
+    assert us.get_user(key) == "Mitsurugi"
+    assert us.get_user(key, force=True) == "Horst"
     assert len(us.ingested_credentials) == initial_count
 
 
@@ -606,3 +609,35 @@ def test_null_user_and_stringify_json_password():
     )
     assert us.get_user("gcs://test") is None
     assert us.get_password("gcs://test") == '{"hello": "world", "cat": "dog"}'
+
+
+def test_reingesting_an_unchanged_entry_keeps_the_fetched_secret(monkeypatch):
+    fetched = []
+
+    def get_secret(self):
+        fetched.append(self.secret_id)
+        return self.secret_id
+
+    monkeypatch.setattr(IOEchoCreds, "get_secret", get_secret)
+    entry = {
+        "scheme": "gcs",
+        "host": "test",
+        "user": None,
+        "password": "first",
+        "secure": True,
+        "description": "",
+        "secret_store": "echo",
+        "cloud_host_pid": "EMPTY",
+    }
+    us = urgap.UCredentialManager()
+    us.add_credentials([entry])
+    us.extract_credentials("gcs://test")
+    # Like a worker ingesting the entry of the next message
+    us.add_credentials([dict(entry)])
+    us.extract_credentials("gcs://test")
+    assert fetched == ["first"]
+
+    us.add_credentials([{**entry, "password": "second"}])
+    assert us.extract_credentials("gcs://test")["password"] == "second"
+    us.extract_credentials("gcs://test", force=True)
+    assert fetched == ["first", "second", "second"]

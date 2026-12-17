@@ -85,6 +85,6 @@
     },
     "service_bus_max_autorenewal_minutes": {
         "value": 0,
-        "description": "Maximum time after which to stop auto renewing lock on message. 0 disables this."
+        "description": "Maximum time after which to stop auto renewing lock on message. 0 uses the transport default: Pub/Sub keeps a message leased for up to 60 minutes, Service Bus leaves it to the lock duration of the subscription."
     }
 }

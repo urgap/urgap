@@ -118,10 +118,18 @@ class UUri:
             self._get_credentials()
         return self._password
 
-    def _get_credentials(self) -> None:
+    def refresh_credentials(self) -> None:
+        """Fetch the credentials again, e.g. after the backend rejected a rotated secret."""
+        self._get_credentials(force=True)
+
+    def _get_credentials(self, force: bool = False) -> None:
         """Attempt to load credentials for this UUri's scheme and netloc, unless it's a local or https UUri.
 
         If found, sets _user and _password attributes using Urgap's credential manager.
+
+        Args:
+            force: Fetch the credentials from their secret backend again instead
+                of using the copy the credential manager already holds.
         """
         if self.scheme in ("github", "git"):
             cred_key = (
@@ -134,6 +142,7 @@ class UUri:
             try:
                 credentials = urgap.instances.ucredential_manager.extract_credentials(
                     cred_key,
+                    force=force,
                 )
                 msg = f"Set credentials for {credentials['user']}"
                 logger.debug(msg)

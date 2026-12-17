@@ -47,11 +47,11 @@ server = [
 ]
 tabular = [
     'pandas>=2,<4',
-    'polars>=1.33.0,<2.0.0',
+    'polars>=1.33.0,<3.0.0',
     'openpyxl>=3.1.5,<4.0.0',
     'fastexcel>=0.19.0,<1.0.0',
     'xlsxwriter>=3.2.9,<4.0.0',
-    'pyarrow>=18.1.0,<26.0.0',
+    'pyarrow>=18.1.0,<27.0.0',
     'tqdm>=4.67.3,<5.0.0',
 ]
 viz = [
@@ -66,8 +66,6 @@ agents = [
     'a2a-sdk>=1.1.2,<2.0.0',
 ]
 cloud = [
-    'betterproto==2.0.0b6', # Required for 3.14 until beam is updated
-    "apache-beam>=2.75.0,<3.0.0 ; sys_platform != 'win32'",
     'azure-identity>=1.25.2,<2.0.0',
     'azure-keyvault-secrets>=4.10.0,<5.0.0',
     'azure-monitor-opentelemetry>=1.8.9,<2.0.0',
@@ -89,7 +87,7 @@ cloud = [
     'mcp>=1.26.0,<3.0.0',
 ]
 databases = [
-    'psycopg2-binary>=2.9.12,<3.0.0'
+    'psycopg[binary]>=3.2.0,<4.0.0'
 ]
 docs = [
     'sphinx>=9.0.4,<10.0.0',
@@ -208,10 +206,4 @@ lines-between-types = 1
 [tool.pytest.ini_options]
 markers = [
     "slow: marks tests as slow (deselect with '-m \"not slow\"')"
-]
-
-[tool.uv]
-# Overrides only apache-beam pins down currently
-override-dependencies = [
-    "cryptography>=50.0.0",
 ]
