@@ -1,1 +1,1 @@
-"""FilterTabularToXlsx UNode for urgap-gsk."""
+"""Init Filter tabular to xlsx Unode."""

@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How urgap works</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232463d1'/%3E%3Ctext x='16' y='22' font-size='18' font-family='Arial' font-weight='700' text-anchor='middle' fill='white'%3Eu%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="explain.css">
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="hero-top">
+      <div class="brand">
+        <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--infra)"/><text x="16" y="22" font-size="18" font-family="Arial" font-weight="700" text-anchor="middle" fill="#fff">u</text></svg>
+        urgap explained
+      </div>
+      <a class="docs-link" data-docs hidden href="#">Full documentation →</a>
+    </div>
+    <h1>How urgap works</h1>
+    <p class="lede">
+      urgap wraps tools into standardised <b>UNodes</b> that read and write <b>UFiles</b> anywhere,
+      name every output after <i>what produced it</i>, and therefore know when work has already been done.
+      This page walks through the moving parts, most figures are interactive.
+    </p>
+    <div class="stats" id="stats">
+      <div class="stat"><div class="k">urgap version</div><div class="v" data-stat="version">…</div></div>
+      <div class="stat"><div class="k">UNodes installed</div><div class="v" data-stat="unodes">…</div></div>
+      <div class="stat"><div class="k">UMeta interface</div><div class="v" data-stat="umeta">…</div></div>
+      <div class="stat"><div class="k">hash algorithm</div><div class="v" data-stat="hash">…</div></div>
+      <div class="stat"><div class="k">storage backends</div><div class="v" data-stat="schemes">…</div></div>
+    </div>
+    <p class="snapshot-note" id="snapshot-note" hidden>
+      Published with the documentation: these figures describe the urgap build the page was exported from.
+      Run <code>uctl explain</code> to see the UNodes and backends of your own installation.
+    </p>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="toc" aria-label="Sections">
+    <ol>
+      <li><a href="#big-picture">The big picture</a></li>
+      <li><a href="#ufile">UFiles &amp; identity</a></li>
+      <li><a href="#pac">Provenance as Code</a></li>
+      <li><a href="#lifecycle">Life of unode.run()</a></li>
+      <li><a href="#smart-rerun">Smart rerun &amp; lineage</a></li>
+      <li><a href="#execution">Ways to run a node</a></li>
+      <li><a href="#backends">Pluggable backends</a></li>
+      <li><a href="#write-unode">Anatomy of a UNode</a></li>
+      <li><a href="#uctl">uctl cheat sheet</a></li>
+    </ol>
+    <a class="toc-docs" data-docs hidden href="#">Full documentation →</a>
+    <div class="legend" aria-label="Colour legend">
+      <div><span class="swatch" style="background:var(--data)"></span>data · UFiles · ucfs</div>
+      <div><span class="swatch" style="background:var(--node)"></span>UNode · resource id</div>
+      <div><span class="swatch" style="background:var(--param)"></span>parameters</div>
+      <div><span class="swatch" style="background:var(--meta)"></span>metadata · lineage</div>
+      <div><span class="swatch" style="background:var(--infra)"></span>location · execution</div>
+    </div>
+  </nav>
+
+  <main>
+
+    <!-- ===================================================== 01 -->
+    <section id="big-picture">
+      <div class="eyebrow">01 · Overview</div>
+      <h2>The big picture</h2>
+      <p class="intro">
+        Your pipeline only ever hands a UNode two things: a list of file URIs and a <code>URunDict</code> with parameters.
+        Everything else (downloading, naming, skipping, uploading, recording metadata, secrets and tracing) is done
+        by urgap through standardised interfaces. <b>Click any box</b> to learn what it does.
+      </p>
+
+      <div class="figure arch">
+        <svg viewBox="0 0 960 466" role="img" aria-label="urgap architecture overview">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/>
+            </marker>
+            <symbol id="file" viewBox="0 0 30 38">
+              <path d="M2 2 H20 L28 10 V36 H2 Z M20 2 V10 H28" stroke-linejoin="round"/>
+            </symbol>
+          </defs>
+
+          <!-- orchestrator -->
+          <g class="box" data-key="orchestrator">
+            <rect class="frame" x="250" y="12" width="460" height="66" rx="12" fill="var(--surface)" stroke="var(--infra)" stroke-width="1.8"/>
+            <text class="t-title" x="480" y="40" text-anchor="middle">Your pipeline / orchestrator</text>
+            <text class="t-sub" x="480" y="62" text-anchor="middle">Python · Prefect · Beam · Nextflow · AI agents via MCP · message bus</text>
+          </g>
+
+          <path class="wire flow" d="M440 80 V126" marker-end="url(#arr)"/>
+          <text class="t-mono" x="432" y="108" text-anchor="end">UFileList + URunDict</text>
+          <path class="wire flow" d="M520 128 V82" marker-end="url(#arr)"/>
+          <text class="t-mono" x="528" y="108">output UFileList</text>
+
+          <!-- inputs -->
+          <g class="box" data-key="inputs">
+            <rect class="frame" x="24" y="136" width="222" height="118" rx="12" fill="var(--surface)" stroke="var(--data)" stroke-width="1.4"/>
+            <text class="t-title" x="135" y="160" text-anchor="middle" style="font-size:15px">input UFiles</text>
+            <use href="#file" x="68" y="170" width="26" height="34" fill="var(--data-soft)" stroke="var(--data)" stroke-width="1.6"/>
+            <use href="#file" x="122" y="170" width="26" height="34" fill="var(--data-soft)" stroke="var(--data)" stroke-width="1.6"/>
+            <use href="#file" x="176" y="170" width="26" height="34" fill="var(--data-soft)" stroke="var(--data)" stroke-width="1.6"/>
+            <text class="t-mono" x="135" y="226" text-anchor="middle">azure://…#run_42/a.csv</text>
+            <text class="t-mono" x="135" y="243" text-anchor="middle">https://…#b.csv</text>
+          </g>
+          <path class="wire flow" d="M248 196 H296" marker-end="url(#arr)"/>
+
+          <!-- unode -->
+          <g class="box" data-key="unode">
+            <rect class="frame" x="300" y="130" width="360" height="130" rx="14" fill="var(--node-soft)" stroke="var(--node)" stroke-width="2"/>
+            <text class="t-title" x="480" y="158" text-anchor="middle">UNode</text>
+            <text class="t-sub" x="480" y="178" text-anchor="middle">thin wrapper around a tool, e.g. FilterTabularToCSV:1.0.0</text>
+            <g font-family="var(--mono)" font-size="12">
+              <rect x="314" y="192" width="80" height="28" rx="14" fill="var(--surface)" stroke="var(--node)"/>
+              <text x="354" y="211" text-anchor="middle">META_INFO</text>
+              <rect x="402" y="192" width="74" height="28" rx="14" fill="var(--surface)" stroke="var(--node)"/>
+              <text x="439" y="211" text-anchor="middle">preflight</text>
+              <rect x="484" y="192" width="68" height="28" rx="14" fill="var(--surface)" stroke="var(--node)"/>
+              <text x="518" y="211" text-anchor="middle">execute</text>
+              <rect x="560" y="192" width="86" height="28" rx="14" fill="var(--surface)" stroke="var(--node)"/>
+              <text x="603" y="211" text-anchor="middle">postflight</text>
+            </g>
+            <text class="t-sub" x="480" y="246" text-anchor="middle" style="font-size:11.5px">a UTrace bundles inputs, parameters and outputs of one run</text>
+          </g>
+
+          <!-- outputs -->
+          <path class="wire flow" d="M662 196 H710" marker-end="url(#arr)"/>
+          <g class="box" data-key="outputs">
+            <rect class="frame" x="714" y="136" width="222" height="118" rx="12" fill="var(--surface)" stroke="var(--data)" stroke-width="1.4"/>
+            <text class="t-title" x="825" y="160" text-anchor="middle" style="font-size:15px">output UFiles</text>
+            <use href="#file" x="812" y="170" width="26" height="34" fill="var(--data)" stroke="var(--data)" stroke-width="1.6"/>
+            <text class="t-mono" x="825" y="226" text-anchor="middle">named by Provenance</text>
+            <text class="t-mono" x="825" y="243" text-anchor="middle">as Code (PaC)</text>
+          </g>
+
+          <!-- service bus -->
+          <path class="wire" d="M480 262 V298 M132 298 H828 M132 298 V330 M364 298 V330 M596 298 V330 M828 298 V330"/>
+
+          <g class="box" data-key="ufileio">
+            <rect class="frame" x="32" y="332" width="200" height="118" rx="12" fill="var(--surface)" stroke="var(--data)" stroke-width="1.6"/>
+            <text class="t-title" x="132" y="362" text-anchor="middle">UFile IO</text>
+            <text class="t-sub" x="132" y="384" text-anchor="middle">read &amp; write any storage</text>
+            <text class="t-mono" x="132" y="410" text-anchor="middle">file · https · azure</text>
+            <text class="t-mono" x="132" y="428" text-anchor="middle">gcs · smb · github …</text>
+          </g>
+          <g class="box" data-key="umeta">
+            <rect class="frame" x="264" y="332" width="200" height="118" rx="12" fill="var(--surface)" stroke="var(--meta)" stroke-width="1.6"/>
+            <text class="t-title" x="364" y="362" text-anchor="middle">UMeta</text>
+            <text class="t-sub" x="364" y="384" text-anchor="middle">run metadata &amp; history</text>
+            <text class="t-mono" x="364" y="410" text-anchor="middle">sqlite3 · postgresql</text>
+            <text class="t-mono" x="364" y="428" text-anchor="middle">gcpsql</text>
+          </g>
+          <g class="box" data-key="ucred">
+            <rect class="frame" x="496" y="332" width="200" height="118" rx="12" fill="var(--surface)" stroke="var(--param)" stroke-width="1.6"/>
+            <text class="t-title" x="596" y="362" text-anchor="middle">UCredentials</text>
+            <text class="t-sub" x="596" y="384" text-anchor="middle">secrets per storage location</text>
+            <text class="t-mono" x="596" y="410" text-anchor="middle">env · akv · gcp · echo</text>
+          </g>
+          <g class="box" data-key="utel">
+            <rect class="frame" x="728" y="332" width="200" height="118" rx="12" fill="var(--surface)" stroke="var(--infra)" stroke-width="1.6"/>
+            <text class="t-title" x="828" y="362" text-anchor="middle">UTelemetry</text>
+            <text class="t-sub" x="828" y="384" text-anchor="middle">traces, metrics &amp; logs</text>
+            <text class="t-mono" x="828" y="410" text-anchor="middle">OpenTelemetry</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="detail" id="arch-detail" aria-live="polite">
+        <div class="bar"></div>
+        <div><h4>Pick a component</h4><p>Click a box in the figure above.</p></div>
+      </div>
+    </section>
+
+    <!-- ===================================================== 02 -->
+    <section id="ufile">
+      <div class="eyebrow">02 · Data abstraction</div>
+      <h2>UFiles: <span class="c-infra">where</span> a file lives vs. <span class="c-data">what</span> it is</h2>
+      <p class="intro">
+        A <code>urgap.UFile</code> is addressed by a standard URI. The part before <code>#</code> says where the bytes live
+        and which IO backend talks to that storage, the fragment after <code>#</code> is the object name, its identity.
+        Edit the URI or pick an example:
+      </p>
+
+      <div class="row" id="uri-presets"></div>
+      <div style="margin-top:10px"><input id="uri-input" class="uri-input" type="text" spellcheck="false" aria-label="UFile URI"></div>
+      <div class="anatomy" id="uri-anatomy" aria-live="polite"></div>
+
+      <h3>The urgap canonical file signature (ucfs)</h3>
+      <p>
+        Like an ISBN for books, the <b>ucfs</b> combines the object name with a hash of the content. Two UFiles with the same
+        ucfs are the same asset, no matter which bucket, share or cloud they are stored in.
+      </p>
+      <div class="ucfs-box" id="ucfs-box"></div>
+      <p class="small muted">The content hash is kept in a tag named after the configured <code>hash_algorithm</code> (e.g. <code>md5=…</code>)
+        and is computed from the bytes when missing. Unless your URI carries that tag, the hash shown here is an example.</p>
+
+      <h3>Rebase: move the bytes, keep the identity</h3>
+      <p>
+        <code>ufile.rebase(&lt;storage base URI&gt;)</code> (or <code>uctl rebase uris</code>) copies a file to another storage location under the
+        very same object name. <b>Click a storage location</b> to rebase the file there.
+      </p>
+      <div class="stores" id="stores"></div>
+      <div class="panel rebase-result" id="rebase-result"></div>
+    </section>
+
+    <!-- ===================================================== 03 -->
+    <section id="pac">
+      <div class="eyebrow">03 · Core idea</div>
+      <h2>Provenance as Code: outputs are named by what produced them</h2>
+      <p class="intro">
+        In urgap neither you nor the pipeline chooses output names. Each name is a deterministic digest of
+        <span class="c-node"><b>the resource</b></span> (tool, version and wrapper),
+        <span class="c-param"><b>the parameters that affect results</b></span> and
+        <span class="c-data"><b>the ucfs of every input</b></span>.
+        Same ingredients, same name. So if the name already exists, the work has already been done.
+      </p>
+      <p>Play with the inputs of a real UNode, <code>Bowtie:1.3.1</code>, and watch which part of the name changes.
+        The digests are computed in your browser exactly the way urgap does it (md5 by default).</p>
+
+      <div class="pac-grid">
+        <div class="panel">
+          <h4>Ingredients</h4>
+          <div class="field">
+            <label class="title">Resource</label>
+            <div class="row">
+              <span class="mono c-node" style="font-weight:700">Bowtie:1.3.1</span>
+              <label class="small">wrapper major
+                <select id="pac-wrapper" aria-label="wrapper major version"><option>1</option><option>2</option></select>
+              </label>
+            </div>
+            <div class="hint">The major wrapper version is part of the name, bump it when the wrapper changes results.</div>
+          </div>
+          <div class="field">
+            <label class="title">Parameters <span class="muted small">(URunDict.parameters)</span></label>
+            <div class="param-row">
+              <span class="key c-param">-v</span>
+              <select id="pac-v" aria-label="-v mismatches"><option value="0">0 mismatches</option><option value="1">1 mismatch</option><option value="2" selected>2 mismatches</option><option value="3">3 mismatches</option></select>
+            </div>
+            <div class="param-row">
+              <span class="key c-param">-m</span>
+              <input id="pac-m" type="text" value="1" aria-label="-m suppress alignments">
+            </div>
+            <div class="param-row ignored">
+              <span class="key">--threads</span>
+              <input id="pac-threads" type="number" min="1" max="64" value="8" aria-label="--threads">
+            </div>
+            <div class="hint"><code>--threads</code> is listed in <code>parameters_not_triggering_rerun</code>, so it never enters the digest.</div>
+          </div>
+          <div class="field">
+            <label class="title">Input UFiles</label>
+            <div class="checklist" id="pac-inputs"></div>
+            <div class="row" style="margin-top:6px">
+              <button class="chip" id="pac-shuffle" type="button">Shuffle input order</button>
+            </div>
+            <div class="hint">Inputs are sorted by ucfs before hashing, so their order does not matter.</div>
+          </div>
+          <div class="field">
+            <label class="title">storage_base_uri <span class="muted small">(where outputs go)</span></label>
+            <select id="pac-storage" aria-label="storage base uri">
+              <option>azure://storage.example.com/results</option>
+              <option>gcs://my-project-results</option>
+              <option>file:///Users/me/results</option>
+            </select>
+            <div class="hint">Location is not identity: it is not part of the PaC name.</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="panel">
+            <h4>Resulting output UFile</h4>
+            <div class="pac-name" id="pac-name" aria-live="polite"></div>
+            <div class="ingredients">
+              <div class="ingredient node">
+                <div class="h">① resource identifier</div>
+                <div class="formula" id="pac-f-node"></div>
+                <div class="out" id="pac-o-node"></div>
+              </div>
+              <div class="ingredient param">
+                <div class="h">② parameter digest</div>
+                <div class="formula" id="pac-f-param"></div>
+                <div class="out" id="pac-o-param"></div>
+              </div>
+              <div class="ingredient data">
+                <div class="h">③ input digest</div>
+                <div class="formula" id="pac-f-data"></div>
+                <div class="out" id="pac-o-data"></div>
+              </div>
+            </div>
+            <div class="verdict" id="pac-verdict"></div>
+            <div class="row" style="margin-top:12px">
+              <button class="primary" id="pac-run" type="button">Run it (store the output)</button>
+              <button id="pac-clear" type="button">Empty storage</button>
+            </div>
+            <div class="history" id="pac-history"></div>
+          </div>
+          <div class="callout data">
+            <b>Why this matters.</b> Because names are reproducible, urgap can skip any step whose outputs already exist,
+            share results across teams and clouds, and you can read off from a file name which tool and which parameter set made it.
+            The full run details (timings, command line, user metrics) are kept in <b>UMeta</b>, keyed by this PaC id and the workflow id (WID).
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================== 04 -->
+    <section id="lifecycle">
+      <div class="eyebrow">04 · Execution</div>
+      <h2>Life of a <code style="font-size:0.9em">unode.run()</code></h2>
+      <p class="intro">
+        Every node, local or remote, runs through the same sequence. Pick a scenario and press <b>Play</b>,
+        or step through it. Click any box to jump to it.
+      </p>
+      <div class="row scenarios" id="life-scenarios"></div>
+      <div class="row">
+        <button id="life-prev" type="button">◀ Back</button>
+        <button class="primary" id="life-play" type="button">▶ Play</button>
+        <button id="life-next" type="button">Next ▶</button>
+      </div>
+      <div class="progress"><div id="life-progress"></div></div>
+      <div class="life-grid">
+        <div class="figure flow" id="life-figure"></div>
+        <div class="panel step-card" id="life-card" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================== 05 -->
+    <section id="smart-rerun">
+      <div class="eyebrow">05 · Payoff</div>
+      <h2>Smart rerun &amp; lineage</h2>
+      <p class="intro">
+        A small sequencing pipeline built from urgap UNodes. Each run computes every output name first and only executes nodes whose
+        outputs do not exist yet. Try it:
+      </p>
+      <ol class="small" style="color:var(--text-soft);margin-top:-6px">
+        <li>Press <b>Run pipeline</b>: everything runs once.</li>
+        <li>Press it again: everything is skipped.</li>
+        <li><b>Click a node</b> to change one of its result-affecting parameters (or click an input file to give it new content), then run again. Only the affected branch reruns.</li>
+        <li>Change it back and run: nothing runs, the earlier outputs are still there.</li>
+        <li><b>Hover a file</b> to see its lineage, the graph urgap stores in the file's own tags.</li>
+      </ol>
+
+      <div class="row" style="margin:12px 0">
+        <button class="primary" id="dag-run" type="button">▶ Run pipeline</button>
+        <button id="dag-threads" type="button">Double all thread counts</button>
+        <button id="dag-reset" type="button">Empty storage</button>
+        <span class="counter" id="dag-counter"></span>
+      </div>
+      <div class="figure dag" id="dag-figure"></div>
+      <div class="grid-2">
+        <div>
+          <h3 style="margin-top:8px">Run log</h3>
+          <div class="log" id="dag-log" aria-live="polite"></div>
+        </div>
+        <div>
+          <h3 style="margin-top:8px">Lineage travels with the file</h3>
+          <p class="small" style="color:var(--text-soft)">
+            When outputs are uploaded, urgap merges the lineage graphs of all inputs, adds the node and the new file, and writes it into
+            the output's tags (<code>dot_str_*</code>, zlib-compressed and base64 encoded in 1&nbsp;kB chunks), together with the
+            <code>parent_*</code> object names. Any file therefore describes its complete history without a central catalogue.
+          </p>
+          <div class="callout meta small" id="dag-lineage">Hover a file in the pipeline to see its lineage.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================== 06 -->
+    <section id="execution">
+      <div class="eyebrow">06 · Deployment</div>
+      <h2>One node, four ways to run it</h2>
+      <p class="intro">
+        The same UNode code runs in-process, as an HTTP microservice, as an MCP tool for AI agents, or as a worker on a message bus.
+        A <code>URunDict</code> and a list of URIs serialise to JSON, so any orchestrator can drive any of them.
+      </p>
+      <div class="tabs" role="tablist" id="mode-tabs">
+        <button class="on" data-tab="local" role="tab" type="button">Local</button>
+        <button data-tab="micro" role="tab" type="button">Microservice</button>
+        <button data-tab="mcp" role="tab" type="button">MCP tool</button>
+        <button data-tab="bus" role="tab" type="button">Message bus</button>
+      </div>
+
+      <div class="tabpanel on mode" data-panel="local">
+        <div class="grid-2">
+          <div class="figure">
+            <svg viewBox="0 0 440 210" role="img" aria-label="local execution">
+              <rect class="box infra" x="10" y="20" width="420" height="176" rx="12"/>
+              <text class="t-b" x="26" y="44">your Python process</text>
+              <rect class="box node" x="140" y="70" width="160" height="56" rx="10"/>
+              <text class="t-b" x="220" y="96" text-anchor="middle">node.run()</text>
+              <text class="t-m" x="220" y="114" text-anchor="middle">subprocess: the tool</text>
+              <rect class="box data" x="26" y="140" width="388" height="40" rx="8"/>
+              <text class="t-m" x="220" y="165" text-anchor="middle">scratch disk /…/&lt;WID&gt; ⇄ UFile IO ⇄ any storage</text>
+              <path class="wire" d="M220 126 V140"/>
+            </svg>
+          </div>
+          <div>
+            <p>The default. <code>node.run()</code> executes in your interpreter: inputs are downloaded to a per-workflow scratch folder,
+              the tool runs as a subprocess, outputs are uploaded to <code>storage_base_uri</code>.</p>
+<pre><code>node = urgap.init_unode("FilterTabularToCSV:1.0.0")
+out = node.run(
+    ufiles=["https://…?uftype=.any.csv#iris.csv"],
+    urun_dict=urgap.URunDict({
+        "parameters": {"FilterTabularToCSV:1.0.0": {"-q": "species == 'setosa'"}},
+        "unode_parameters": {"storage_base_uri": "file:///tmp/results"},
+    }),
+)</code></pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="tabpanel mode" data-panel="micro">
+        <div class="grid-2">
+          <div class="figure">
+            <svg viewBox="0 0 440 210" role="img" aria-label="microservice execution">
+              <rect class="box infra" x="10" y="60" width="130" height="80" rx="10"/>
+              <text class="t-b" x="75" y="94" text-anchor="middle">client</text>
+              <text class="t-m" x="75" y="114" text-anchor="middle">remote_url set</text>
+              <rect class="box node" x="290" y="30" width="140" height="140" rx="10"/>
+              <text class="t-b" x="360" y="58" text-anchor="middle">upi-server</text>
+              <text class="t-m" x="360" y="80" text-anchor="middle">POST /v1/run</text>
+              <text class="t-m" x="360" y="98" text-anchor="middle">POST /v1/terminate</text>
+              <text class="t-m" x="360" y="116" text-anchor="middle">GET /livez /readyz</text>
+              <text class="t-m" x="360" y="146" text-anchor="middle">one port per node</text>
+              <path class="wire" id="micro-req" d="M140 88 H288"/>
+              <path class="wire" id="micro-res" d="M288 112 H140"/>
+              <text class="t-m" x="214" y="80" text-anchor="middle">urun_dict, URIs,</text>
+              <text class="t-m" x="214" y="132" text-anchor="middle">output URIs</text>
+              <text class="t-m" x="214" y="190" text-anchor="middle">config + credentials travel along</text>
+              <circle class="dot" r="5"><animateMotion dur="2.4s" repeatCount="indefinite" keyPoints="0;1;1" keyTimes="0;0.45;1" calcMode="linear"><mpath href="#micro-req"/></animateMotion></circle>
+              <circle class="dot done" r="5"><animateMotion dur="2.4s" repeatCount="indefinite" keyPoints="0;0;1" keyTimes="0;0.55;1" calcMode="linear"><mpath href="#micro-res"/></animateMotion></circle>
+            </svg>
+          </div>
+          <div>
+            <p>Start a FastAPI/uvicorn server per node (needs the <code>server</code> extra):</p>
+<pre><code>uctl run upi-server -n FilterTabularToCSV:1.0.0</code></pre>
+            <p>Clients just add <code>remote_url</code> to the <code>unode_parameters</code>, and <code>node.run()</code> POSTs the run to
+              <code>&lt;remote_url&gt;:&lt;port&gt;/v1/run</code>. Ports are derived from the sorted node names, starting at
+              <span id="port-start">42000</span>, so client and server must run the same urgap version. A port ending in 0 belongs to <code>:latest</code>.</p>
+          </div>
+        </div>
+        <h3 id="ports-title">Ports of your installed UNodes</h3>
+        <div class="row" style="margin-bottom:8px"><input id="port-filter" type="text" placeholder="filter nodes…" aria-label="filter nodes"></div>
+        <div class="port-scroll"><table class="port-table" id="port-table"><thead><tr><th>UNode</th><th>version</th><th>upi-server port</th></tr></thead><tbody></tbody></table></div>
+      </div>
+
+      <div class="tabpanel mode" data-panel="mcp">
+        <div class="grid-2">
+          <div class="figure">
+            <svg viewBox="0 0 440 210" role="img" aria-label="MCP execution">
+              <rect class="box param" x="10" y="60" width="130" height="80" rx="10" style="fill:var(--param-soft);stroke:var(--param)"/>
+              <text class="t-b" x="75" y="94" text-anchor="middle">AI agent</text>
+              <text class="t-m" x="75" y="114" text-anchor="middle">MCP client</text>
+              <rect class="box node" x="290" y="40" width="140" height="120" rx="10"/>
+              <text class="t-b" x="360" y="70" text-anchor="middle">MCP server</text>
+              <text class="t-m" x="360" y="92" text-anchor="middle">streamable-http</text>
+              <text class="t-m" x="360" y="114" text-anchor="middle">tool per UNode</text>
+              <text class="t-m" x="360" y="132" text-anchor="middle">+ urgap tools</text>
+              <path class="wire" id="mcp-req" d="M140 88 H288"/>
+              <path class="wire" id="mcp-res" d="M288 112 H140"/>
+              <text class="t-m" x="214" y="80" text-anchor="middle">call_tool</text>
+              <text class="t-m" x="214" y="132" text-anchor="middle">output URIs</text>
+              <circle class="dot" r="5" style="fill:var(--param)"><animateMotion dur="2.4s" repeatCount="indefinite" keyPoints="0;1;1" keyTimes="0;0.45;1" calcMode="linear"><mpath href="#mcp-req"/></animateMotion></circle>
+              <circle class="dot done" r="5"><animateMotion dur="2.4s" repeatCount="indefinite" keyPoints="0;0;1" keyTimes="0;0.55;1" calcMode="linear"><mpath href="#mcp-res"/></animateMotion></circle>
+            </svg>
+          </div>
+          <div>
+            <p>Expose nodes as Model Context Protocol tools so an AI agent can call them, with parameter examples from <code>META_INFO</code> as guidance:</p>
+<pre><code># alongside the HTTP microservices
+uctl run upi-server -n FilterTabularToCSV:1.0.0 --mcp-port 8000
+
+# only the general urgap tools
+uctl run mcp-server -p 8000</code></pre>
+            <p>The agent gets the same guarantees as any other caller: PaC names, smart rerun, lineage and UMeta records.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="tabpanel mode" data-panel="bus">
+        <div class="figure">
+          <svg viewBox="0 0 900 220" role="img" aria-label="message bus execution">
+            <rect class="box infra" x="10" y="70" width="140" height="80" rx="10"/>
+            <text class="t-b" x="80" y="104" text-anchor="middle">producer</text>
+            <text class="t-m" x="80" y="124" text-anchor="middle">publishes work</text>
+
+            <rect class="box" x="200" y="70" width="150" height="80" rx="10"/>
+            <text class="t-b" x="275" y="100" text-anchor="middle">topic</text>
+            <text class="t-m" x="275" y="120" text-anchor="middle">service_bus_topic</text>
+
+            <rect class="box meta" x="382" y="62" width="206" height="96" rx="10"/>
+            <text class="t-b" x="485" y="90" text-anchor="middle">subscription</text>
+            <text class="t-m" x="485" y="110" text-anchor="middle">filter:</text>
+            <text class="t-m" x="485" y="128" text-anchor="middle">subscription_key ==</text>
+            <text class="t-m" x="485" y="146" text-anchor="middle">"FilterTabularToCSV:1.0.0"</text>
+
+            <rect class="box node" x="620" y="70" width="140" height="80" rx="10"/>
+            <text class="t-b" x="690" y="104" text-anchor="middle">worker</text>
+            <text class="t-m" x="690" y="124" text-anchor="middle">node.run()</text>
+
+            <rect class="box" x="400" y="180" width="170" height="34" rx="8"/>
+            <text class="t-m" x="485" y="202" text-anchor="middle">completion topic</text>
+
+            <path class="wire" id="bus-1" d="M150 110 H198"/>
+            <path class="wire" id="bus-2" d="M350 110 H380"/>
+            <path class="wire" id="bus-3" d="M588 110 H618"/>
+            <path class="wire" id="bus-4" d="M690 150 V197 H572"/>
+            <path class="wire" id="bus-5" d="M400 197 H80 V152"/>
+            <path class="wire" id="bus-path" d="M150 110 H618" style="stroke:none"/>
+            <text class="t-m" x="690" y="38" text-anchor="middle">ack on success,</text>
+            <text class="t-m" x="690" y="55" text-anchor="middle">release on failure</text>
+            <text class="t-m" x="830" y="104" text-anchor="middle">same code on</text>
+            <text class="t-m" x="830" y="122" text-anchor="middle">Service Bus</text>
+            <text class="t-m" x="830" y="140" text-anchor="middle">or Pub/Sub</text>
+            <text class="t-m" x="240" y="192" text-anchor="middle">output_uris</text>
+
+            <circle class="dot" r="6"><animateMotion dur="4s" repeatCount="indefinite" keyPoints="0;1;1" keyTimes="0;0.5;1" calcMode="linear"><mpath href="#bus-path"/></animateMotion></circle>
+            <circle class="dot done" r="6"><animateMotion dur="4s" repeatCount="indefinite" keyPoints="0;0;0.5;1" keyTimes="0;0.5;0.62;1" calcMode="linear" path="M690 150 V197 H80 V152"/></circle>
+          </svg>
+        </div>
+        <div>
+          <div>
+            <p>Workers pull work instead of being called. The <b>scheme of the credentials key selects the transport</b>, so the same worker runs on either cloud:</p>
+<pre><code>uctl run upi-server -n FilterTabularToCSV:1.0.0 \
+    --via-message-bus azure-servicebus://my-ns.servicebus.windows.net
+
+uctl run rebase-worker \
+    --via-message-bus gcp-pubsub://my-gcp-project --stay-alive</code></pre>
+            <p class="small muted">Available transports on <span data-where>this installation</span>: <span id="bus-schemes">…</span></p>
+          </div>
+          <div>
+            <p>A message carries everything the worker needs, including config and credentials:</p>
+<pre><code>{
+  "uuid": "a-correlation-id",
+  "subscription_key": "FilterTabularToCSV:1.0.0",
+  "consumer_kwargs": {
+    "wid": "…", "unode_full_identifier": "FilterTabularToCSV:1.0.0",
+    "urun_dict": {…}, "input_uris": ["azure://…#data.csv"],
+    "config": {}, "ucredentials": []
+  }
+}</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================== 07 -->
+    <section id="backends">
+      <div class="eyebrow">07 · Extensibility</div>
+      <h2>Pluggable backends</h2>
+      <p class="intro">
+        Storage, metadata, secrets and messaging all sit behind small interfaces. Storage, secret store and message bus backends are
+        discovered at import time just by dropping a module into the right namespace package with a marker attribute, and a backend
+        whose dependencies are missing is skipped instead of breaking urgap. UMeta interfaces come from a fixed list and are picked by
+        the <code>umeta</code> config key. <span class="c-data"><b>Green</b></span> backends are available in <span data-where>this installation</span>,
+        <s>struck</s> ones need an extra (e.g. <code>uv sync --extra cloud</code>).
+      </p>
+      <div class="grid-4" id="backend-grid"></div>
+    </section>
+
+    <!-- ===================================================== 08 -->
+    <section id="write-unode">
+      <div class="eyebrow">08 · Build your own</div>
+      <h2>Anatomy of a UNode</h2>
+      <p class="intro">
+        A UNode is a small Python class: a <code>META_INFO</code> contract plus a <code>preflight</code> that turns a <code>UTrace</code>
+        into a command line. Downloading, naming, executing, uploading and bookkeeping come from <code>UNodeBase</code>.
+        This is (slightly condensed) <code>urgap/unodes/filter_tabular_to_csv/filter_tabular_to_csv.py</code>, the recommended template.
+        <b>Hover an annotation</b> to highlight the code.
+      </p>
+      <div class="code-anno">
+        <div class="code" id="code-view"></div>
+        <div class="annos" id="code-annos"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================== 09 -->
+    <section id="uctl">
+      <div class="eyebrow">09 · Command line</div>
+      <h2>uctl cheat sheet</h2>
+      <p class="intro">Every command supports <code>--help</code>.</p>
+      <table class="cmds">
+        <tbody>
+          <tr><td>uctl explain [--port 2001] [--host 127.0.0.1] [--no-browser]</td><td>Host this page.</td></tr>
+          <tr><td>uctl info version | unodes | umeta</td><td>Installed version, availability of every UNode and its 3rd-party tools, UMeta statistics.</td></tr>
+          <tr><td>uctl describe wid &lt;WID&gt;</td><td>Everything UMeta knows about a workflow run. Also <code>pac_id</code>, <code>object</code>, <code>ucfs</code>, <code>history</code>, <code>info</code> and <code>credentials</code>.</td></tr>
+          <tr><td>uctl run upi-server -n &lt;Node:version&gt;</td><td>Serve nodes as HTTP microservices. Add <code>--mcp-port</code> for MCP tools or <code>--via-message-bus &lt;cred_key&gt;</code> for a message bus worker.</td></tr>
+          <tr><td>uctl run mcp-server -p &lt;port&gt;</td><td>Serve the general urgap tools over MCP.</td></tr>
+          <tr><td>uctl run rebase-worker --via-message-bus &lt;cred_key&gt;</td><td>Relocate files requested via a message bus. See <code>--max-messages</code>, <code>--max-empty-polls</code>, <code>--stay-alive</code>.</td></tr>
+          <tr><td>uctl rebase uris &lt;storage_base_uri&gt; &lt;uri&gt;…</td><td>Copy files to another storage location under the same object name.</td></tr>
+          <tr><td>uctl upload folder &lt;folder&gt; &lt;storage_base_uri&gt; &lt;bucket_structure&gt;</td><td>Upload a local folder to object storage.</td></tr>
+          <tr><td>uctl set config &lt;key&gt; &lt;value&gt;</td><td>Change the urgap config in <code>$URGAP_HOME/urgap.json</code>, e.g. <code>umeta</code> or <code>hash_algorithm</code>.</td></tr>
+          <tr><td>uctl set credentials &lt;cred_key&gt; …</td><td>Register where the secrets for a storage location live.</td></tr>
+          <tr><td>uctl show &lt;cred_key&gt;</td><td>Show the credential entry for <code>{scheme}://{host}</code>.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <footer>
+      urgap <span data-stat="version">…</span> · <span id="served-by">served by <code>uctl explain</code></span>
+      <span data-docs hidden> · <a href="#">full documentation</a></span>
+    </footer>
+  </main>
+</div>
+
+<script src="explain.js"></script>
+</body>
+</html>

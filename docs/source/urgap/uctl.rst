@@ -9,6 +9,9 @@ UCtl
 .. automodule:: urgap.uctl.describe
    :members:
 
+.. automodule:: urgap.uctl.explain
+   :members:
+
 
 .. automodule:: urgap.uctl.info
    :members:

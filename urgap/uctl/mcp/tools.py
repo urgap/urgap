@@ -45,10 +45,10 @@ async def list_container_items(
         limit: A limit of how many files should be returned.
 
     for example:
-    - list all files in mylabdata://mylabdata-files.uat.corpnet2.com/354557/24-10000864-C4
-    - Generate a urgap storage base uri for mylabdata uat, instrument_sap_id 354557, task_id 24-10000864-C4 and then use this uri to list all files in the container
-    - Generate a urgap storage base uri for mylabdata uat, instrument_sap_id 354557, task_id 24-10000864-C4 and then use this uri to list all files in the container and use a Python regex that matches files that end on .csv to limit the output.
-    - Generate a urgap gcp storage base uri for project_id gsk-rd-dso-gcp-uat and bucket agentic-ai-demo and then list all files.
+    - list all files in mylabdata://mylabdata-files.example.com/123456/24-0000001-A1
+    - Generate a urgap storage base uri for mylabdata uat, instrument_sap_id 123456, task_id 24-0000001-A1 and then use this uri to list all files in the container
+    - Generate a urgap storage base uri for mylabdata uat, instrument_sap_id 123456, task_id 24-0000001-A1 and then use this uri to list all files in the container and use a Python regex that matches files that end on .csv to limit the output.
+    - Generate a urgap gcp storage base uri for project_id my-gcp-project and bucket my-bucket and then list all files.
 
     Returns:
         list: A list of all urgap ufile uris from inside the container.
@@ -114,9 +114,9 @@ async def mylabdata_urgap_storage_pattern(
     """Generate urgap_storage_base_uri for mylabdata.
 
     Args:
-        server (str): mylabdata server, e.g. "mylabdata-files.uat.corpnet2.com"
-        equipment_id (str): mylabdata equipment id (e.g. "354557")
-        task_id (str): mylabdata task_id (e.g. "24-10000864-C4") Important: cannot contain "/" characters, otherwise the generated URI will not be valid.
+        server (str): mylabdata server, e.g. "mylabdata-files.example.com"
+        equipment_id (str): mylabdata equipment id (e.g. "123456")
+        task_id (str): mylabdata task_id (e.g. "24-0000001-A1") Important: cannot contain "/" characters, otherwise the generated URI will not be valid.
             everything after the first "/" character in task_id must go into pattern parameter of list_container_items function.
 
     Returns:
@@ -134,7 +134,7 @@ async def azure_bucket_urgap_storage_pattern(
     """Generate urgap_storage_base_uri for azure bucket.
 
     Args:
-        bucket (str): azure bucket, e.g. "dsoazdevsa.blob.core.windows.net"
+        bucket (str): azure bucket, e.g. "myaccount.blob.core.windows.net"
         container (str): container name in the azure bucket, e.g. "dev"
             everything after the first "/" character in container must go into pattern parameter of list_container_items function.
 

@@ -8,6 +8,26 @@ import urgap
 
 logger = logging.getLogger(__name__)
 
+MYLABDATA_HOST_DEFAULTS = {
+    "uat": "mylabdata-files.uat.example.com",
+    "prod": "mylabdata-files.example.com",
+}
+
+
+def mylabdata_host(env: str = "uat") -> str:
+    """Return the MyLabData files API host of an environment.
+
+    The hosts come from the ``mylabdata_uat_host`` and ``mylabdata_prod_host``
+    config keys, so organisation-specific host names stay out of the code.
+
+    Args:
+        env (str): ``uat`` or ``prod``.
+
+    Returns:
+        str: Host name without scheme.
+    """
+    return urgap.config.get(f"mylabdata_{env}_host") or MYLABDATA_HOST_DEFAULTS[env]
+
 
 def register_unodes(server: FastMCP, nodes_list: list) -> None:
     """Register unodes to the FastMCP server.

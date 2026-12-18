@@ -45,6 +45,7 @@ async def test_register_resources_registers_all(resource_client):
 
 @pytest.mark.asyncio
 async def test_register_resources_and_call(resource_client, monkeypatch):
+    monkeypatch.setitem(urgap.config, "mylabdata_uat_host", "mld-uat.test")
     monkeypatch.setattr(
         urgap.instances,
         "utree_querier",
@@ -55,14 +56,13 @@ async def test_register_resources_and_call(resource_client, monkeypatch):
         assert await _read_text(client, "uu-greeting://Abc") == "Hello there Abc"
 
         quoted = urllib.parse.quote("folder/with/slash.txt", safe="")
-        out = await _read_text(client, f"mylabdata-uat://354557/24-1-C4/txt/{quoted}")
+        out = await _read_text(client, f"mylabdata-uat://123456/24-1-C4/txt/{quoted}")
         assert out == (
-            "mylabdata://mylabdata-files.uat.corpnet2.com/354557/24-1-C4"
-            "?uftype=any.ANY#folder/with/slash.txt"
+            "mylabdata://mld-uat.test/123456/24-1-C4?uftype=any.ANY#folder/with/slash.txt"
         )
 
-        base = await _read_text(client, "mylabdata-uat-storage-base://354557/24-1-C4")
-        assert base == "mylabdata://mylabdata-files.uat.corpnet2.com/354557/24-1-C4"
+        base = await _read_text(client, "mylabdata-uat-storage-base://123456/24-1-C4")
+        assert base == "mylabdata://mld-uat.test/123456/24-1-C4"
 
 
 @pytest.mark.asyncio

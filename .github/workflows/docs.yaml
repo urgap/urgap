@@ -33,10 +33,13 @@ jobs:
           uv run python parse_example_scripts.py
           uv run python parse_third_party.py
           uv run sphinx-build -b html source build/html
+      - name: Assemble site (explainer at the root, Sphinx docs under docs/)
+        working-directory: docs
+        run: uv run python build_pages_site.py build/html build/site
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          path: docs/build/html
+          path: docs/build/site
   deploy:
     needs: build
     runs-on: ubuntu-latest

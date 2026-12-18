@@ -72,14 +72,14 @@ def test_uuri_properties_azure_samba():
 
 def test_uuri_properties_https():
     ufile = urgap.UFile(
-        uri="https://github.com/gsk-tech/pymx/raw/main/example_scripts"
-        "#filter_nonbiological_ions_1_0_0.py",
+        uri="https://example.com/my-org/my-repo/raw/main/example_scripts"
+        "#example_script_1_0_0.py",
     )
     assert (
         ufile.uuri.https_remote_path
-        == "https://github.com/gsk-tech/pymx/raw/main/example_scripts/filter_nonbiological_ions_1_0_0.py"
+        == "https://example.com/my-org/my-repo/raw/main/example_scripts/example_script_1_0_0.py"
     )
     assert (
         ufile.uuri.https_remote_tag_path
-        == "https://github.com/gsk-tech/pymx/raw/main/example_scripts/filter_nonbiological_ions_1_0_0.py.tag"
+        == "https://example.com/my-org/my-repo/raw/main/example_scripts/example_script_1_0_0.py.tag"
     )

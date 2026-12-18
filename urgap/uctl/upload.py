@@ -30,7 +30,7 @@ def upload_folder_click(
         uctl upload folder ~/Download gcs://gcp-project-name/gcs-container-name subfolder/in/bucket
 
     This will create UFiles with UUris like:
-        gcs://gsk-rd-ngs-sbx/urgap_test#subfolder/<filename>
+        gcs://my-gcp-bucket/urgap_test#subfolder/<filename>
     """
     upload_folder(
         folder=folder,

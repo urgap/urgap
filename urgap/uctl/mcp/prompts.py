@@ -3,6 +3,8 @@
 from fastmcp import FastMCP
 from fastmcp.prompts import PromptResult
 
+from urgap.uctl.mcp.register_helpers import mylabdata_host
+
 """
 Prompts
 -------
@@ -53,13 +55,9 @@ def register_prompts(server: FastMCP) -> None:
         env_normalized = env.upper()
 
         if env_normalized in {"UAT", "DEV"}:
-            content = (
-                f"mylabdata://mylabdata-files.uat.corpnet2.com/{equipment_id}/{task_id}"
-            )
+            content = f"mylabdata://{mylabdata_host('uat')}/{equipment_id}/{task_id}"
         elif env_normalized == "PROD":
-            content = (
-                f"mylabdata://mylabdata-files.corpnet2.com/{equipment_id}/{task_id}"
-            )
+            content = f"mylabdata://{mylabdata_host('prod')}/{equipment_id}/{task_id}"
         else:
             content = (
                 f"The environment {env} is unknown, please specify 'uat' or 'prod'."

@@ -150,7 +150,7 @@ Standardizing common pipeline patterns then makes workflow authoring straightfor
 
    import urgap
 
-   ufiles = ["azure://dso.gsk.com/demo#data.csv"]
+   ufiles = ["azure://storage.example.com/demo#data.csv"]
    # Initializing a list of ufiles with a URI string 
    urun_dict = urgap.URunDict(. # 
       # Run Config that contains two main configuration sections:
@@ -206,6 +206,18 @@ uctl is the urgap command line tool. It allows, e.g. to interact with the umeta 
       set       Set specific features on objects.
       show      Show credentials for a given cred_key.
       upload    Upload files or folders to object storage.
+
+For a visual, interactive tour of the concepts on this page (file identity, Provenance as Code,
+the life of a ``unode.run()``, smart rerun and lineage, execution modes and backends), run
+
+.. code-block:: bash
+
+   $ uctl explain
+
+It serves a self-contained page on http://127.0.0.1:2001/ and opens it in your browser
+(``--port``, ``--host`` and ``--no-browser`` change that). It needs no extras and also shows
+which UNodes and backends your installation provides. The same page is the landing page of
+this documentation site: `How urgap works <../index.html>`_.
 
 This command is also used to spin up a given urgap node as microservice, mcp server or servicebus worker, see e.g.
 

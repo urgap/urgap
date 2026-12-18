@@ -454,9 +454,9 @@ def mcp_server(
 
 
 """Dashboard submodule of urgap.uctl."""
-urgap_server = Path(__file__).parent / "server"
-urgap_server_static = urgap_server / "static"
-urgap_server_templates = urgap_server / "templates"
+dashboard_root = Path(__file__).parent / "dashboard"
+dashboard_static = dashboard_root / "static"
+dashboard_templates = dashboard_root / "templates"
 
 
 def create_dashboard_app(data: list | None = None) -> "Flask":
@@ -473,8 +473,8 @@ def create_dashboard_app(data: list | None = None) -> "Flask":
 
     app = Flask(
         __name__,
-        static_folder=urgap_server_static,
-        template_folder=urgap_server_templates,
+        static_folder=dashboard_static,
+        template_folder=dashboard_templates,
     )
     app.config["data"] = [] if data is None else data
     csrf = CSRFProtect()
