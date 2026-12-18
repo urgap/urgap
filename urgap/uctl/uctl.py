@@ -8,6 +8,7 @@ import click
 import urgap
 
 from urgap.uctl.describe import describe
+from urgap.uctl.explain import explain
 from urgap.uctl.info import info
 from urgap.uctl.rebase import rebase
 from urgap.uctl.run import run
@@ -31,3 +32,4 @@ cli.add_command(run)
 cli.add_command(info)
 cli.add_command(upload)
 cli.add_command(rebase)
+cli.add_command(explain)

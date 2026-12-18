@@ -207,6 +207,18 @@ uctl is the urgap command line tool. It allows, e.g. to interact with the umeta 
       show      Show credentials for a given cred_key.
       upload    Upload files or folders to object storage.
 
+For a visual, interactive tour of the concepts on this page (file identity, Provenance as Code,
+the life of a ``unode.run()``, smart rerun and lineage, execution modes and backends), run
+
+.. code-block:: bash
+
+   $ uctl explain
+
+It serves a self-contained page on http://127.0.0.1:2001/ and opens it in your browser
+(``--port``, ``--host`` and ``--no-browser`` change that). It needs no extras and also shows
+which UNodes and backends your installation provides. The same page is the landing page of
+this documentation site: `How urgap works <../index.html>`_.
+
 This command is also used to spin up a given urgap node as microservice, mcp server or servicebus worker, see e.g.
 
 .. code-block:: bash
