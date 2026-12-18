@@ -1,31 +1,36 @@
+import os
+
 from pathlib import Path
+from urllib.parse import urlparse
 
 import pytest
 
 import urgap
 
+# Storage base the test may write to, including any query it needs, e.g.
+# az-dl://<account>/<path>?tenant-id=<tenant id>&client-id=<client id>.
+TARGET = os.environ.get("URGAP_TEST_AZURE_DATALAKE_URI")
+
 
 def test_azure_datalake_native_io():
+    if not TARGET:
+        pytest.skip("Set URGAP_TEST_AZURE_DATALAKE_URI to run this test")
+    parsed = urlparse(TARGET)
     try:
-        urgap.instances.ucredential_manager.get_user("az-dl://code-orange.gsk.com")
+        urgap.instances.ucredential_manager.get_user(f"{parsed.scheme}://{parsed.netloc}")
     except KeyError:
         pytest.skip("Azure backend not available")
     base_folder = Path(f"{urgap._test_folder}/data")
     content = Path("test_node_data/test.txt")
 
     uf = urgap.UFile(uri=f"file://{base_folder.resolve()}?temp=hot#{content}")
-    uf.rebase(
-        uri="az-dl://code-orange.gsk.com/clds/data/raw/dvmt/source/clds/flowcytometry"
-        "?tenant-id=63982aff-fb6c-4c22-973b-70e4acfb63e6&client-id=f531f934-437c-4a5a-aac2-cd4099125380&temp=hot",
-        upload=True,
-    )
+    separator = "&" if parsed.query else "?"
+    uf.rebase(uri=f"{TARGET}{separator}temp=hot", upload=True)
 
     object_name = uf.object_name
     uf.purge_local()
 
-    new_uf = urgap.UFile(
-        uri=f"az-dl://code-orange.gsk.com/clds/data/raw/dvmt/source/clds/flowcytometry?tenant-id=63982aff-fb6c-4c22-973b-70e4acfb63e6&client-id=f531f934-437c-4a5a-aac2-cd4099125380#{object_name}",
-    )
+    new_uf = urgap.UFile(uri=f"{TARGET}#{object_name}")
 
     assert new_uf.remote_object_exists() is True
 

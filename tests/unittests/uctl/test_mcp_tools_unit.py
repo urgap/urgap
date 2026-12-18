@@ -34,13 +34,13 @@ async def test_urgap_tools_mcp_server(provide_mcp_tools_server):
         result = await client.call_tool(
             "mylabdata_urgap_storage_pattern",
             {
-                "server": "mylabdata-files.uat.corpnet2.com",
+                "server": "mylabdata-files.example.com",
                 "equipment_id": "my-mld-project",
                 "task_id": "my-task-id",
             },
         )
         assert result.content[0].text == (
-            "mylabdata://mylabdata-files.uat.corpnet2.com/my-mld-project/my-task-id"
+            "mylabdata://mylabdata-files.example.com/my-mld-project/my-task-id"
         )
 
         result = await client.call_tool(

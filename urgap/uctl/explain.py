@@ -40,7 +40,8 @@ from urgap.util import sort_versions
 
 logger = logging.getLogger(__name__)
 
-EXPLAIN_ROOT = Path(__file__).parent / "server" / "explain"
+# Everything the browser loads (HTML, CSS, JavaScript) lives in this folder.
+EXPLAIN_ROOT = Path(__file__).parent / "website"
 INSTALLATION_ENDPOINT = "/api/installation.json"
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 2001

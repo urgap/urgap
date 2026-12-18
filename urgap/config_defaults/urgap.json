@@ -86,5 +86,13 @@
     "service_bus_max_autorenewal_minutes": {
         "value": 0,
         "description": "Maximum time after which to stop auto renewing lock on message. 0 uses the transport default: Pub/Sub keeps a message leased for up to 60 minutes, Service Bus leaves it to the lock duration of the subscription."
+    },
+    "mylabdata_uat_host": {
+        "value": "mylabdata-files.uat.example.com",
+        "description": "Host of the MyLabData files API for uat and dev, without https://. Used by the MCP prompts and resources."
+    },
+    "mylabdata_prod_host": {
+        "value": "mylabdata-files.example.com",
+        "description": "Host of the MyLabData files API for prod, without https://. Used by the MCP prompts and resources."
     }
 }

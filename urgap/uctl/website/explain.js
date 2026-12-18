@@ -267,7 +267,7 @@
   /* ---------------------------------------------- 02 UFile anatomy */
 
   const URI_PRESETS = [
-    ["Azure Blob", "azure://account-a.gsk.com/container?uftype=.any.csv#experiment_42/data.csv"],
+    ["Azure Blob", "azure://account-a.example.com/container?uftype=.any.csv#experiment_42/data.csv"],
     ["HTTPS", "https://raw.githubusercontent.com/mwaskom/seaborn-data/master?uftype=.any.csv#iris.csv"],
     ["Google Cloud Storage", "gcs://my-gcp-bucket/raw?uftype=.any.parquet#cohort_7/measurements.parquet"],
     ["Local file", "file:///Users/me/data?uftype=.any.tsv&md5=9b2d6c1a4f0e8d7c3b5a1f2e4d6c8b0a#plates/plate_01.tsv"],
@@ -373,8 +373,8 @@
 
   /* rebase demo */
   const STORES = [
-    { name: "Azure Blob · account A", base: "azure://account-a.gsk.com/container" },
-    { name: "Azure Blob · account B", base: "azure://account-b.gsk.com/container" },
+    { name: "Azure Blob · account A", base: "azure://account-a.example.com/container" },
+    { name: "Azure Blob · account B", base: "azure://account-b.example.com/container" },
     { name: "Google Cloud Storage", base: "gcs://my-gcp-bucket/archive" },
     { name: "Local disk", base: "file:///Users/me/Desktop" },
   ];

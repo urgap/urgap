@@ -183,7 +183,7 @@ def test_registered_backend_with_bad_class_logs_and_raises(caplog, monkeypatch):
 
 def test_new_backend_with_novel_kwarg_needs_no_manager_changes(monkeypatch):
     """A backend using a parameter name the manager has never seen (e.g. a
-    GSK-only backend defined outside urgap-dev) still works, since
+    organisation-specific backend defined outside urgap) still works, since
     init_io_class forwards **extra generically instead of enumerating
     known kwarg names.
     """

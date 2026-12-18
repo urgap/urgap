@@ -55,7 +55,7 @@ Accessing the remote urgap server is as simple as adding a unode_parameter point
 
    import urgap
 
-   ufiles = ["azure://dso.gsk.com/demo#data.csv"]
+   ufiles = ["azure://storage.example.com/demo#data.csv"]
    # Initializing a list of ufiles with a URI string 
    urun_dict = urgap.URunDict(. # 
       # Run Config that contains two main configuration sections:
@@ -121,18 +121,18 @@ storage base UUri relocates it while keeping its name:
    import urgap
 
    ufiles = urgap.UFileList.from_uri_list(
-      ["azure://account-a.gsk.com/container#experiment_42/data.csv"],
+      ["azure://account-a.example.com/container#experiment_42/data.csv"],
    )
-   ufiles.rebase(storage_base_uri="azure://account-b.gsk.com/container")
-   # -> azure://account-b.gsk.com/container#experiment_42/data.csv
+   ufiles.rebase(storage_base_uri="azure://account-b.example.com/container")
+   # -> azure://account-b.example.com/container#experiment_42/data.csv
 
 The same is available on the command line, the target storage base UUri comes
 first and is followed by any number of source UUris:
 
 .. code-block:: bash
 
-   $ uctl rebase uris azure://account-b.gsk.com/container \
-        azure://account-a.gsk.com/container#experiment_42/data.csv
+   $ uctl rebase uris azure://account-b.example.com/container \
+        azure://account-a.example.com/container#experiment_42/data.csv
 
 The source is left untouched, a copy is placed at the target under the very
 same object name. The ``uftype`` tag survives, so the relocated UFile stays
@@ -188,8 +188,8 @@ The routing key lives at the top level, next to the payload the worker needs:
       "uuid": "a-correlation-id",
       "subscription_key": "urgap_rebase",
       "consumer_kwargs": {
-         "input_uris": ["azure://account-a.gsk.com/container#experiment_42/data.csv"],
-         "storage_base_uri": "azure://account-b.gsk.com/container",
+         "input_uris": ["azure://account-a.example.com/container#experiment_42/data.csv"],
+         "storage_base_uri": "azure://account-b.example.com/container",
          "config": {},
          "ucredentials": []
       }
@@ -213,7 +213,7 @@ with the resulting URIs added, so a producer can wait for the result:
       "subscription_key": "urgap_rebase",
       "consumer_kwargs": {"...": "..."},
       "custom_message": {
-         "output_uris": ["azure://account-b.gsk.com/container#experiment_42/data.csv"]
+         "output_uris": ["azure://account-b.example.com/container#experiment_42/data.csv"]
       }
    }
 

@@ -2,7 +2,10 @@ import pytest
 
 from fastmcp import Client, FastMCP
 
+import urgap
+
 from urgap.uctl.mcp.prompts import register_prompts
+from urgap.uctl.mcp.register_helpers import mylabdata_host
 
 
 @pytest.fixture
@@ -48,32 +51,29 @@ async def test_prompt_arguments_are_derived_from_the_signature(prompt_client):
 
 
 @pytest.mark.asyncio
-async def test_mylabdata_prompt_variants(prompt_client):
+async def test_mylabdata_prompt_variants(prompt_client, monkeypatch):
+    monkeypatch.setitem(urgap.config, "mylabdata_uat_host", "mld-uat.test")
+    monkeypatch.setitem(urgap.config, "mylabdata_prod_host", "mld-prod.test")
     async with prompt_client as client:
         # UAT (and DEV)
         p_uat = await client.get_prompt(
             "mylabdata_urgap_storage_base_uri_pattern",
-            {"equipment_id": "354557", "task_id": "24-10000864-C4", "env": "uat"},
+            {"equipment_id": "123456", "task_id": "24-0000001-A1", "env": "uat"},
         )
-        assert (
-            _first_text(p_uat)
-            == "mylabdata://mylabdata-files.uat.corpnet2.com/354557/24-10000864-C4"
-        )
+        assert _first_text(p_uat) == "mylabdata://mld-uat.test/123456/24-0000001-A1"
 
         p_dev = await client.get_prompt(
             "mylabdata_urgap_storage_base_uri_pattern",
             {"equipment_id": "EID", "task_id": "TID", "env": "dev"},
         )
-        assert (
-            _first_text(p_dev) == "mylabdata://mylabdata-files.uat.corpnet2.com/EID/TID"
-        )
+        assert _first_text(p_dev) == "mylabdata://mld-uat.test/EID/TID"
 
         # PROD
         p_prod = await client.get_prompt(
             "mylabdata_urgap_storage_base_uri_pattern",
             {"equipment_id": "EID", "task_id": "TID", "env": "prod"},
         )
-        assert _first_text(p_prod) == "mylabdata://mylabdata-files.corpnet2.com/EID/TID"
+        assert _first_text(p_prod) == "mylabdata://mld-prod.test/EID/TID"
 
         p_unknown = await client.get_prompt(
             "mylabdata_urgap_storage_base_uri_pattern",
@@ -89,10 +89,7 @@ async def test_mylabdata_prompt_variants(prompt_client):
             "mylabdata_urgap_storage_base_uri_pattern",
             {"equipment_id": "EID", "task_id": "TID"},
         )
-        assert (
-            _first_text(p_default)
-            == "mylabdata://mylabdata-files.uat.corpnet2.com/EID/TID"
-        )
+        assert _first_text(p_default) == "mylabdata://mld-uat.test/EID/TID"
         assert p_default.description == (
             "Mylabdata urgap storage base uri pattern for EID TID in uat"
         )
@@ -118,3 +115,12 @@ async def test_urun_default_dict_prompt_contains_key_sections(prompt_client):
     assert "The urgap configuration dictionary" in text
     assert '"parameters": {' in text
     assert '"unode_parameters": {' in text
+
+
+def test_mylabdata_host_falls_back_to_placeholders(monkeypatch):
+    """Installs whose urgap.json predates the mylabdata_*_host keys."""
+    monkeypatch.delitem(urgap.config, "mylabdata_uat_host", raising=False)
+    monkeypatch.setitem(urgap.config, "mylabdata_prod_host", None)
+
+    assert mylabdata_host("uat") == "mylabdata-files.uat.example.com"
+    assert mylabdata_host("prod") == "mylabdata-files.example.com"

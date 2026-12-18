@@ -5,12 +5,6 @@ Urgap is a cloud-native framework for file-based data engineering, containing ab
 
 Urgap gives us the governance constraints required for a decentralized data domain autonomy as Urgap will enforce shared common data IO for storage, a common meta data capturing process in form of an interface thus can be plugged into any existing processes and finally global data lineages. 
 
-|build-status-azure|
-
-.. |build-status-azure| image:: https://dev.azure.com/DevOps-RD/RD-DSO/_apis/build/status%2Fgsk-tech.urgap?repoName=gsk-tech%2Furgap&branchName=refs%2Fpull%2F388%2Fmerge
-   :target: https://dev.azure.com/DevOps-RD/RD-DSO/_build?definitionId=13513
-   :alt: ADO CI status
-
 Learn More
 ----------
 

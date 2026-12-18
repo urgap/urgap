@@ -150,7 +150,7 @@ Standardizing common pipeline patterns then makes workflow authoring straightfor
 
    import urgap
 
-   ufiles = ["azure://dso.gsk.com/demo#data.csv"]
+   ufiles = ["azure://storage.example.com/demo#data.csv"]
    # Initializing a list of ufiles with a URI string 
    urun_dict = urgap.URunDict(. # 
       # Run Config that contains two main configuration sections:

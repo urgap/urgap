@@ -26,9 +26,9 @@ def test_get_remote_tags_no_file():
 
 
 def test_get_remote_tags_no_tags_but_response():
+    # A public file that exists but has no .tag next to it.
     ufile = urgap.UFile(
-        uri="https://github.com/gsk-tech/pymx/raw/main/example_scripts"
-        "#filter_nonbiological_ions_1_0_0.py",
+        uri="https://raw.githubusercontent.com/mwaskom/seaborn-data/master#iris.csv",
     )
     remote_tag = ufile.io.get_remote_tags()
     assert remote_tag is None

@@ -163,6 +163,7 @@ Config keys that change behaviour:
 | `URGAP_PORT_RANGE` | `[42000, 50000]` when absent | Port range for `upi-server` |
 | `opentelemetry_*` | null | Trace export |
 | `service_bus_*` | see [execution-modes.md](execution-modes.md) | Message bus workers (all transports) |
+| `mylabdata_uat_host`, `mylabdata_prod_host` | `*.example.com` placeholders | MyLabData files API hosts used by the MCP prompts and resources |
 
 Changing `hash_algorithm` changes every ucfs and output name. Treat it as a
 one-time decision per storage.

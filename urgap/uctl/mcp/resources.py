@@ -6,6 +6,8 @@ from fastmcp import FastMCP
 
 import urgap
 
+from urgap.uctl.mcp.register_helpers import mylabdata_host
+
 """
 Resources
 ---------
@@ -60,7 +62,7 @@ def register_resources(server: FastMCP) -> None:
             data_type (str, optional): File Extension. Will be mapped to uftypes. Optional
 
         For example:
-        - "Generate a urgap uri for mylabdata uat, instrument_sap_id 354557, task_id 24-10000864-C4, data_type any.ANY and path dummy.txt"
+        - "Generate a urgap uri for mylabdata uat, instrument_sap_id 123456, task_id 24-0000001-A1, data_type any.ANY and path dummy.txt"
 
         Returns:
             str: urgap file uri
@@ -72,7 +74,7 @@ def register_resources(server: FastMCP) -> None:
                     data_type = _
                     break
         path = urllib.parse.unquote(path)
-        return f"mylabdata://mylabdata-files.uat.corpnet2.com/{equipment_id}/{task_id}?uftype={data_type}#{path}"
+        return f"mylabdata://{mylabdata_host('uat')}/{equipment_id}/{task_id}?uftype={data_type}#{path}"
 
     @server.resource(
         "mylabdata-uat-storage-base://{equipment_id}/{task_id}",
@@ -88,12 +90,12 @@ def register_resources(server: FastMCP) -> None:
             task_id (str): Task ID
 
         Will be called for example like:
-        - "please give me a mylabdata uat storage base uri for instrument_sap_id 354557 and task_id 24-10000864-C4"
+        - "please give me a mylabdata uat storage base uri for instrument_sap_id 123456 and task_id 24-0000001-A1"
 
         Returns:
             str: urgap uri storage base
         """
-        return f"mylabdata://mylabdata-files.uat.corpnet2.com/{equipment_id}/{task_id}"
+        return f"mylabdata://{mylabdata_host('uat')}/{equipment_id}/{task_id}"
 
     @server.resource(
         "gcp-storage-base://{project_id}/{bucket}",
@@ -109,7 +111,7 @@ def register_resources(server: FastMCP) -> None:
             bucket (str): Google bucket name
 
         Will be called for example like:
-        - "please give me a gcp storage base uri for project id gsk-rd-dso-gcp-uat and bucket agentic-ai-demo"
+        - "please give me a gcp storage base uri for project id my-gcp-project and bucket my-bucket"
 
         Returns:
             str: urgap uri storage base
